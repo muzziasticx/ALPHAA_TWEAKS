@@ -1,22 +1,28 @@
 # ALPHAA TWEAKS — AxManager plugin
 
-This is a non-root AxManager plugin ZIP package. It provides a user-triggered animation-scale adjustment and restore operation.
-
 ## Install
-1. Download the `ALPHAA_TWEAKS_AXMANAGER.zip` asset from the GitHub Actions build artifact or Releases.
-2. In AxManager, open Plugins and tap **+** to install the ZIP.
-3. Re-ignite when AxManager requests it.
-4. Open the plugin's **Action**.
+1. In AxManager, open **Plugins** and tap **+** to install the ZIP.
+2. Re-ignite if requested.
+3. Open the plugin's **Action**.
 
-## Use
-The Action script accepts:
-- `status` — read current animation scales.
-- `apply` — save the original values once, then set the three global animation scales to 0.5.
-- `restore` — restore saved values.
+## Apply
+AxManager runs `action.sh` without arguments when its Action button is tapped. This build deliberately defaults that no-argument run to **apply**. It saves the three original animation values once, writes 0.5, then reads every value back and reports success only if all three match.
 
-The plugin does not run automatic performance tweaks. It does not claim to increase game FPS, change CPU/GPU clocks, bypass thermal limits, or improve Free Fire network latency. Animation scales affect Android UI transitions only.
+## Status and restore
+Open AxManager QuickShell and run:
+- `alphaa-tweaks status`
+- `alphaa-tweaks restore`
 
-## Compatibility and safety
-Target metadata is `axeronPlugin=30000` (AxManager server 3.0+). The plugin uses Android's `settings` command in the AxManager shell environment. Actual device behavior can vary by Android build and permission state. Test on-device; if settings writes are denied, the action reports failure.
+The command is installed in the plugin's `system/bin` directory and is added to AxManager's PATH.
 
-VOID ADB compatibility is not claimed until its current module installer/runtime format has been independently verified.
+## Scope and safety
+Only these Android global animation settings are changed:
+- `window_animation_scale`
+- `transition_animation_scale`
+- `animator_duration_scale`
+
+This changes UI animation timing, not game FPS, CPU/GPU clocks, thermal limits, or network latency. No boot-time changes are made. If a setting write is denied, the action reports failure and keeps the original backup.
+
+Target metadata: `axeronPlugin=30000` (AxManager server 3.0+). Actual write access depends on the active AxManager shell permissions and Android build.
+
+VOID ADB compatibility is not claimed by this AxManager package. A separate VOID-specific package requires verified VOID module-format documentation and device testing.
