@@ -27,15 +27,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in README.md LICENSE ALPHAA_TWEAKS.sh tools/device_audit.sh docs/DEVICE_AUDIT.md axmanager/module.prop axmanager/action.sh axmanager/system/bin/alphaa-tweaks axmanager/README.md; do
+          for file in README.md LICENSE ALPHAA_TWEAKS.sh tools/device_audit.sh docs/DEVICE_AUDIT.md axmanager/module.prop axmanager/action.sh axmanager/system/bin/alphaa-tweaks axmanager/README.md tests/test_axmanager_action.sh; do
             test -s "$file" || { echo "Missing or empty file: $file"; exit 1; }
           done
           sh -n ALPHAA_TWEAKS.sh
           sh -n tools/device_audit.sh
           sh -n axmanager/action.sh
           sh -n axmanager/system/bin/alphaa-tweaks
+          sh -n tests/test_axmanager_action.sh
+          sh tests/test_axmanager_action.sh
           grep -qx 'id=alphaa_tweaks' axmanager/module.prop
-          grep -Eq '^versionCode=[0-9]+$' axmanager/module.prop
+          grep -qx 'version=1.0.1' axmanager/module.prop
+          grep -qx 'versionCode=101' axmanager/module.prop
           grep -qx 'axeronPlugin=30000' axmanager/module.prop
 
       - name: Build source archive and AxManager installable ZIP
@@ -47,9 +50,10 @@ jobs:
 
           mkdir -p dist/source/ALPHAA_TWEAKS dist/axmanager/system/bin
           cp README.md LICENSE ALPHAA_TWEAKS.sh dist/source/ALPHAA_TWEAKS/
-          mkdir -p dist/source/ALPHAA_TWEAKS/tools dist/source/ALPHAA_TWEAKS/docs
+          mkdir -p dist/source/ALPHAA_TWEAKS/tools dist/source/ALPHAA_TWEAKS/docs dist/source/ALPHAA_TWEAKS/tests
           cp tools/device_audit.sh dist/source/ALPHAA_TWEAKS/tools/
           cp docs/DEVICE_AUDIT.md dist/source/ALPHAA_TWEAKS/docs/
+          cp tests/test_axmanager_action.sh dist/source/ALPHAA_TWEAKS/tests/
           printf 'Version: %s\nCommit: %s\n' "$VERSION" "$GITHUB_SHA" > dist/source/ALPHAA_TWEAKS/BUILD_INFO.txt
           (cd dist/source && zip -X -r ../ALPHAA_TWEAKS_SOURCE.zip ALPHAA_TWEAKS)
 
