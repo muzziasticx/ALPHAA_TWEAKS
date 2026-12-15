@@ -2,7 +2,10 @@ name: Build ALPHAA TWEAKS packages
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+    tags:
+      - "v*"
   workflow_dispatch:
   schedule:
     - cron: "0 12 * * 1"
@@ -10,30 +13,81 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: alphaa-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  package:
+  build:
+    name: Validate and package
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Validate shell script syntax
-        run: sh -n ALPHAA_TWEAKS.sh && sh -n tools/device_audit.sh
-
-      - name: Build downloadable ZIP
+      - name: Check required project files
+        shell: bash
         run: |
-          mkdir -p dist/ALPHAA_TWEAKS
-          cp README.md LICENSE ALPHAA_TWEAKS.sh dist/ALPHAA_TWEAKS/
-          mkdir -p dist/ALPHAA_TWEAKS/tools dist/ALPHAA_TWEAKS/docs
-          cp tools/device_audit.sh dist/ALPHAA_TWEAKS/tools/
-          cp docs/DEVICE_AUDIT.md dist/ALPHAA_TWEAKS/docs/
-          cd dist
-          zip -r ALPHAA_TWEAKS.zip ALPHAA_TWEAKS
+          set -euo pipefail
+          for file in README.md LICENSE ALPHAA_TWEAKS.sh tools/device_audit.sh docs/DEVICE_AUDIT.md; do
+            test -s "$file" || { echo "Missing or empty required file: $file"; exit 1; }
+          done
 
-      - name: Upload ZIP artifact
+      - name: Validate POSIX shell syntax
+        run: |
+          sh -n ALPHAA_TWEAKS.sh
+          sh -n tools/device_audit.sh
+
+      - name: Build ZIP and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            VERSION="build-${GITHUB_RUN_NUMBER}"
+          fi
+
+          ROOT="ALPHAA_TWEAKS"
+          mkdir -p "dist/$ROOT/tools" "dist/$ROOT/docs"
+          cp README.md LICENSE ALPHAA_TWEAKS.sh "dist/$ROOT/"
+          cp tools/device_audit.sh "dist/$ROOT/tools/"
+          cp docs/DEVICE_AUDIT.md "dist/$ROOT/docs/"
+          printf 'Version: %s\nCommit: %s\n' "$VERSION" "$GITHUB_SHA" > "dist/$ROOT/BUILD_INFO.txt"
+
+          cd dist
+          zip -X -r ALPHAA_TWEAKS.zip "$ROOT"
+          sha256sum ALPHAA_TWEAKS.zip > ALPHAA_TWEAKS.zip.sha256
+          unzip -t ALPHAA_TWEAKS.zip
+          cat ALPHAA_TWEAKS.zip.sha256
+
+      - name: Upload downloadable build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ALPHAA_TWEAKS-package
-          path: dist/ALPHAA_TWEAKS.zip
+          name: ALPHAA_TWEAKS-${{ github.run_number }}
+          path: |
+            dist/ALPHAA_TWEAKS.zip
+            dist/ALPHAA_TWEAKS.zip.sha256
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Publish versioned GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built package
+        uses: actions/download-artifact@v4
+        with:
+          name: ALPHAA_TWEAKS-${{ github.run_number }}
+          path: dist
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/ALPHAA_TWEAKS.zip dist/ALPHAA_TWEAKS.zip.sha256 \
+            --title "ALPHAA TWEAKS ${GITHUB_REF_NAME}" \
+            --generate-notes
