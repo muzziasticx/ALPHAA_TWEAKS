@@ -1,0 +1,7 @@
+id=alphaa_tweaks
+name=ALPHAA TWEAKS
+version=1.0.0
+versionCode=100
+author=muzziasticx
+description=Safe non-root Android UI smoothness controls and device diagnostics. No FPS or thermal claims.
+axeronPlugin=30000
