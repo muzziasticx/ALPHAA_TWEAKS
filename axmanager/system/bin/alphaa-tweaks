@@ -1,0 +1,6 @@
+#!/system/bin/sh
+# QuickShell commands: alphaa-tweaks apply|status|restore
+[ -n "${AXERONDIR:-}" ] || { echo "ERROR: Run this command inside AxManager QuickShell."; exit 1; }
+PLUGIN_ACTION="$AXERONDIR/plugins/alphaa_tweaks/action.sh"
+[ -f "$PLUGIN_ACTION" ] || { echo "ERROR: ALPHAA TWEAKS plugin action.sh not found."; exit 1; }
+exec sh "$PLUGIN_ACTION" "${1:-status}"
