@@ -1,0 +1,39 @@
+name: Build ALPHAA TWEAKS packages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 12 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell script syntax
+        run: sh -n ALPHAA_TWEAKS.sh && sh -n tools/device_audit.sh
+
+      - name: Build downloadable ZIP
+        run: |
+          mkdir -p dist/ALPHAA_TWEAKS
+          cp README.md LICENSE ALPHAA_TWEAKS.sh dist/ALPHAA_TWEAKS/
+          mkdir -p dist/ALPHAA_TWEAKS/tools dist/ALPHAA_TWEAKS/docs
+          cp tools/device_audit.sh dist/ALPHAA_TWEAKS/tools/
+          cp docs/DEVICE_AUDIT.md dist/ALPHAA_TWEAKS/docs/
+          cd dist
+          zip -r ALPHAA_TWEAKS.zip ALPHAA_TWEAKS
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALPHAA_TWEAKS-package
+          path: dist/ALPHAA_TWEAKS.zip
+          if-no-files-found: error
+          retention-days: 30
