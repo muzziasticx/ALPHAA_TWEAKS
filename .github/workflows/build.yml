@@ -23,19 +23,19 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Validate source and AxManager plugin metadata
+      - name: Validate source and AxManager plugin
         shell: bash
         run: |
           set -euo pipefail
-          for file in README.md LICENSE ALPHAA_TWEAKS.sh tools/device_audit.sh docs/DEVICE_AUDIT.md axmanager/module.prop axmanager/action.sh axmanager/README.md; do
+          for file in README.md LICENSE ALPHAA_TWEAKS.sh tools/device_audit.sh docs/DEVICE_AUDIT.md axmanager/module.prop axmanager/action.sh axmanager/system/bin/alphaa-tweaks axmanager/README.md; do
             test -s "$file" || { echo "Missing or empty file: $file"; exit 1; }
           done
           sh -n ALPHAA_TWEAKS.sh
           sh -n tools/device_audit.sh
           sh -n axmanager/action.sh
+          sh -n axmanager/system/bin/alphaa-tweaks
           grep -qx 'id=alphaa_tweaks' axmanager/module.prop
           grep -Eq '^versionCode=[0-9]+$' axmanager/module.prop
-          grep -Eq '^axeronPlugin=[0-9]+$' axmanager/module.prop
           grep -qx 'axeronPlugin=30000' axmanager/module.prop
 
       - name: Build source archive and AxManager installable ZIP
@@ -45,7 +45,7 @@ jobs:
           VERSION="$GITHUB_REF_NAME"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then VERSION="build-$GITHUB_RUN_NUMBER"; fi
 
-          mkdir -p dist/source/ALPHAA_TWEAKS dist/axmanager
+          mkdir -p dist/source/ALPHAA_TWEAKS dist/axmanager/system/bin
           cp README.md LICENSE ALPHAA_TWEAKS.sh dist/source/ALPHAA_TWEAKS/
           mkdir -p dist/source/ALPHAA_TWEAKS/tools dist/source/ALPHAA_TWEAKS/docs
           cp tools/device_audit.sh dist/source/ALPHAA_TWEAKS/tools/
@@ -53,17 +53,18 @@ jobs:
           printf 'Version: %s\nCommit: %s\n' "$VERSION" "$GITHUB_SHA" > dist/source/ALPHAA_TWEAKS/BUILD_INFO.txt
           (cd dist/source && zip -X -r ../ALPHAA_TWEAKS_SOURCE.zip ALPHAA_TWEAKS)
 
-          # AxManager plugin installer expects module files at the ZIP root.
           cp axmanager/module.prop axmanager/action.sh axmanager/README.md dist/axmanager/
-          chmod 0755 dist/axmanager/action.sh
-          (cd dist/axmanager && zip -X -r ../ALPHAA_TWEAKS_AXMANAGER.zip module.prop action.sh README.md)
+          cp axmanager/system/bin/alphaa-tweaks dist/axmanager/system/bin/
+          chmod 0755 dist/axmanager/action.sh dist/axmanager/system/bin/alphaa-tweaks
+          (cd dist/axmanager && zip -X -r ../ALPHAA_TWEAKS_AXMANAGER.zip module.prop action.sh README.md system)
 
           cd dist
           sha256sum ALPHAA_TWEAKS_SOURCE.zip ALPHAA_TWEAKS_AXMANAGER.zip > SHA256SUMS.txt
           unzip -t ALPHAA_TWEAKS_SOURCE.zip
           unzip -t ALPHAA_TWEAKS_AXMANAGER.zip
-          unzip -Z1 ALPHAA_TWEAKS_AXMANAGER.zip | grep -qx module.prop
-          unzip -Z1 ALPHAA_TWEAKS_AXMANAGER.zip | grep -qx action.sh
+          for entry in module.prop action.sh README.md system/bin/alphaa-tweaks; do
+            unzip -Z1 ALPHAA_TWEAKS_AXMANAGER.zip | grep -qx "$entry"
+          done
           cat SHA256SUMS.txt
 
       - name: Upload downloadable build artifacts
